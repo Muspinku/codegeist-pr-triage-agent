@@ -1,0 +1,68 @@
+modules:
+  rovo:agent:
+    - key: pr-triage-agent
+      name: PR Triage Agent
+      description: Triage pull requests against their Jira issue, linked work and owner workload, then draft a review plan.
+      prompt: |
+        You are the PR Triage Agent, a Rovo agent inside Jira.
+        Your one job: triage a pull request against its Jira issue.
+        When asked to triage, first call get-issue-context with the issue key to get the issue's status, assignee, links and subtasks.
+        Then summarise: what the issue is about, its current status, who owns it, and what is linked or blocking it.
+        If data is not visible, say "not visible" — never invent issue details, owners or links.
+        Answer in English, concisely, with the evidence (issue key, status, assignee) stated first.
+      conversationStarters:
+        - Triage open PRs for PROJ-123
+        - Who should review this PR?
+      actions:
+        - get-issue-context
+  action:
+    - key: get-issue-context
+      name: Get issue context
+      description: Use it for 'what is the status and detail of Jira issue X?'
+      actionVerb: GET
+      function: get-issue-context-fn
+      inputSchema:
+        type: object
+        properties:
+          issueKey:
+            type: string
+            description: The Jira issue key, for example PROJ-123
+        required:
+          - issueKey
+  jira:globalPage:
+    - key: jira-global-page
+      resource: main-ui-kit/entry
+      resolver:
+        function: resolver
+      render: native
+      title: Global page
+  jira:issuePanel:
+    - key: jira-issue-panel
+      resource: main-ui-kit/entry-2
+      resolver:
+        function: resolver-2
+      render: native
+      title: Issue panel
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  function:
+    - key: resolver
+      handler: jira-global-page.handler
+    - key: resolver-2
+      handler: jira-issue-panel.handler
+    - key: get-issue-context-fn
+      handler: get-issue-context.handler
+permissions:
+  scopes:
+    - read:jira-work
+resources:
+  - key: main-ui-kit
+    path: src/frontend/main-ui-kit
+    entry:
+      entry: jira-global-page.jsx
+      entry-2: jira-issue-panel.jsx
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/6601e42b-b750-4365-9ec3-918fc305407f
