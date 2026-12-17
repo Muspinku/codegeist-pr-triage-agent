@@ -21,28 +21,26 @@ modules:
       description: Use it for 'what is the status and detail of Jira issue X?'
       actionVerb: GET
       function: get-issue-context-fn
-      inputSchema:
-        type: object
-        properties:
-          issueKey:
-            type: string
-            description: The Jira issue key, for example PROJ-123
-        required:
-          - issueKey
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PROJ-123
   jira:globalPage:
     - key: jira-global-page
       resource: main-ui-kit/entry
       resolver:
         function: resolver
       render: native
-      title: Global page
+      title: PR Triage Agent
   jira:issuePanel:
     - key: jira-issue-panel
       resource: main-ui-kit/entry-2
       resolver:
         function: resolver-2
       render: native
-      title: Issue panel
+      title: PR Triage
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
   function:
     - key: resolver
