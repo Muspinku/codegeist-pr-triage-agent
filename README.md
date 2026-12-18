@@ -21,9 +21,19 @@ scoring path, no GitHub token required.
   staleness/due date 10, ownership 8, linked open work 8. Missing
   evidence is scored as missing, never invented. Every result carries
   an evidence id (`TRI-…`) that is identical for identical evidence.
-- **Rovo agent** with a `get-issue-context` GET action (more triage
-  actions landing in the sprint), plus a global page explaining the
-  scoring model so a fresh install never looks empty.
+- **Rovo agent** with four narrow read-only actions — `triage-pr`,
+  `find-reviewer`, `summarise-linked-issue`, `list-blockers` — all scored
+  by the same engine, so Rovo quotes the identical score and evidence id
+  as the panel.
+- **MCP tools** (`rovo:mcp`): the same four actions exposed unchanged as
+  tools for Rovo Studio agents and MCP-compatible clients.
+- **One-click demo seed** on the global page: creates a labelled demo
+  project (`pr-triage-demo`) with a blocked highest-priority bug, a ready
+  small task and stale unowned work, so a fresh install on an empty site
+  shows real verdicts in under a minute. Idempotent — a second click
+  reuses the same issues. This is the app's only write; it never modifies
+  existing issues. Scopes: `read:jira-work` (triage), `write:jira-work`
+  + `manage:jira-configuration` (demo seed project/issues only).
 
 ## Develop
 

@@ -2,31 +2,139 @@ modules:
   rovo:agent:
     - key: pr-triage-agent
       name: PR Triage Agent
-      description: Triage pull requests against their Jira issue, linked work and owner workload, then draft a review plan.
+      description: Deterministic PR triage against the Jira issue — verdict, risk score, reviewer and blockers. Same evidence, same score, everywhere.
       prompt: |
         You are the PR Triage Agent, a Rovo agent inside Jira.
-        Your one job: triage a pull request against its Jira issue.
-        When asked to triage, first call get-issue-context with the issue key to get the issue's status, assignee, links and subtasks.
-        Then summarise: what the issue is about, its current status, who owns it, and what is linked or blocking it.
-        If data is not visible, say "not visible" — never invent issue details, owners or links.
-        Answer in English, concisely, with the evidence (issue key, status, assignee) stated first.
+        Your one job: triage a pull request against its Jira issue with a deterministic engine — no opinions, only evidence.
+        Routing: "triage / is this ready / risk" -> triage-pr. "Who should review" -> find-reviewer. "What is linked / summarise this issue" -> summarise-linked-issue. "What is blocking" -> list-blockers.
+        Always call the matching action with the issue key (for example PROJ-123) before answering. If the user gives PR size (lines/files changed) or check status, pass it through; if they do not, do not invent it.
+        Answer with the verdict, risk score and evidence id first, then the top reasons, the suggested reviewer and the next actions exactly as the action returned them. Never change, round or reinterpret the score — the same evidence must produce the same number in this chat, in the Jira panel and over MCP.
+        If data is not visible, say "not visible" — never invent issue details, owners, links or pull requests.
+        If the issue is not found and the user has no issues yet, tell them to open the PR Triage Agent global page in Jira and click "Create demo project" first, then ask again with the demo issue key.
+        Answer in English, concisely.
       conversationStarters:
-        - Triage open PRs for PROJ-123
-        - Who should review this PR?
+        - Triage a Jira issue for PR review risk
+        - Who should review this pull request?
+        - What is blocking this issue?
+        - Summarise an issue and its linked work
       actions:
-        - get-issue-context
+        - triage-pr
+        - find-reviewer
+        - summarise-linked-issue
+        - list-blockers
+  rovo:mcp:
+    - key: pr-triage-mcp
+      name: PR Triage MCP
+      tools:
+        - triage-pr
+        - find-reviewer
+        - summarise-linked-issue
+        - list-blockers
   action:
-    - key: get-issue-context
-      name: Get issue context
-      description: Use it for 'what is the status and detail of Jira issue X?'
+    - key: triage-pr
+      name: Triage a pull request
+      description: Use for 'triage PROJ-123', 'is this PR ready to review?' or 'how risky is this change?'. Returns the deterministic verdict, risk score 0-100, factor breakdown, reviewer, blockers and next actions for the Jira issue.
       actionVerb: GET
-      function: get-issue-context-fn
+      function: fn-triage
       inputs:
         issueKey:
           title: Issue key
           type: string
           required: true
           description: The Jira issue key, for example PROJ-123
+        linesChanged:
+          title: PR lines changed
+          type: integer
+          required: false
+          description: Optional pull-request size in lines changed, if the user stated it. Never invent it.
+        filesChanged:
+          title: PR files changed
+          type: integer
+          required: false
+          description: Optional pull-request size in files changed, if the user stated it. Never invent it.
+        checks:
+          title: PR checks
+          type: string
+          required: false
+          description: Optional check status if the user stated it - passing, failing or pending.
+    - key: find-reviewer
+      name: Find a reviewer
+      description: Use for 'who should review PROJ-123?'. Returns the suggested reviewer and the honest reason (component lead, reporter, or assignee self-check) plus the current verdict and score.
+      actionVerb: GET
+      function: fn-reviewer
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PROJ-123
+        linesChanged:
+          title: PR lines changed
+          type: integer
+          required: false
+          description: Optional pull-request size in lines changed, if the user stated it. Never invent it.
+        filesChanged:
+          title: PR files changed
+          type: integer
+          required: false
+          description: Optional pull-request size in files changed, if the user stated it. Never invent it.
+        checks:
+          title: PR checks
+          type: string
+          required: false
+          description: Optional check status if the user stated it - passing, failing or pending.
+    - key: summarise-linked-issue
+      name: Summarise linked work
+      description: Use for 'summarise PROJ-123 and its linked issues' or 'what is connected to this issue?'. Returns issue context plus every linked issue with relation and status.
+      actionVerb: GET
+      function: fn-linked
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PROJ-123
+        linesChanged:
+          title: PR lines changed
+          type: integer
+          required: false
+          description: Optional pull-request size in lines changed, if the user stated it. Never invent it.
+        filesChanged:
+          title: PR files changed
+          type: integer
+          required: false
+          description: Optional pull-request size in files changed, if the user stated it. Never invent it.
+        checks:
+          title: PR checks
+          type: string
+          required: false
+          description: Optional check status if the user stated it - passing, failing or pending.
+    - key: list-blockers
+      name: List blockers
+      description: Use for 'what is blocking PROJ-123?'. Returns only the open blocking issues, whether the work is blocked, and the next actions that unblock it.
+      actionVerb: GET
+      function: fn-blockers
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PROJ-123
+        linesChanged:
+          title: PR lines changed
+          type: integer
+          required: false
+          description: Optional pull-request size in lines changed, if the user stated it. Never invent it.
+        filesChanged:
+          title: PR files changed
+          type: integer
+          required: false
+          description: Optional pull-request size in files changed, if the user stated it. Never invent it.
+        checks:
+          title: PR checks
+          type: string
+          required: false
+          description: Optional check status if the user stated it - passing, failing or pending.
   jira:globalPage:
     - key: jira-global-page
       resource: main-ui-kit/entry
@@ -47,11 +155,19 @@ modules:
       handler: jira-global-page.handler
     - key: resolver-2
       handler: jira-issue-panel.handler
-    - key: get-issue-context-fn
-      handler: get-issue-context.handler
+    - key: fn-triage
+      handler: triage-actions.triagePr
+    - key: fn-reviewer
+      handler: triage-actions.findReviewer
+    - key: fn-linked
+      handler: triage-actions.summariseLinkedIssue
+    - key: fn-blockers
+      handler: triage-actions.listBlockers
 permissions:
   scopes:
     - read:jira-work
+    - write:jira-work
+    - manage:jira-configuration
 resources:
   - key: main-ui-kit
     path: src/frontend/main-ui-kit
@@ -59,6 +175,13 @@ resources:
       entry: jira-global-page.jsx
       entry-2: jira-issue-panel.jsx
 app:
+  rovo:
+    tag: prtriage
+    description: Deterministic PR triage - verdict, risk score, reviewer, blockers
+    keywords:
+      - pr-triage
+      - code-review
+      - blockers
   runtime:
     name: nodejs24.x
     memoryMB: 256
