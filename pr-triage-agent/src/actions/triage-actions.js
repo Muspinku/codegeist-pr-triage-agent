@@ -12,6 +12,7 @@ import {
   prFromInputs,
   triageByKey,
 } from '../lib/jira-issue.js';
+import { rethrowIfNeedsAuthentication } from '../lib/auth-error.js';
 
 // Shared guard: every action needs a plausible issue key, and every failure
 // comes back as a plain { error } the agent can relay instead of a stack.
@@ -27,6 +28,7 @@ async function withIssue(event, run) {
   try {
     return await run(issueKey, inputs);
   } catch (err) {
+    rethrowIfNeedsAuthentication(err);
     return {
       error: err && err.message ? err.message : `Could not triage ${issueKey}.`,
     };

@@ -5,6 +5,7 @@
 // the default Resolver import crashes under Forge webpack bundling.
 import { makeResolver } from '@forge/resolver';
 import { prFromInputs, triageByKey } from '../lib/jira-issue.js';
+import { rethrowIfNeedsAuthentication } from '../lib/auth-error.js';
 
 export const handler = makeResolver({
   getTriage: async (req) => {
@@ -21,6 +22,7 @@ export const handler = makeResolver({
       const { triage } = await triageByKey(issueKey, pr);
       return { triage };
     } catch (err) {
+      rethrowIfNeedsAuthentication(err);
       return { error: err && err.message ? err.message : 'Triage failed for an unknown reason.' };
     }
   },

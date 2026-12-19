@@ -8,12 +8,17 @@
 // (proven in production logs 19 Dec 2026).
 import { makeResolver } from '@forge/resolver';
 import { seedDemo } from '../lib/seed-demo.js';
+import { rethrowIfNeedsAuthentication } from '../lib/auth-error.js';
 
 export const handler = makeResolver({
   seedDemo: async () => {
     try {
       return { seed: await seedDemo() };
     } catch (err) {
+      // Never swallow the consent signal: re-throwing it is what makes
+      // Forge show "Allow access" so the user can grant the seed's
+      // write/project scopes, after which the app re-initialises.
+      rethrowIfNeedsAuthentication(err);
       return {
         error:
           err && err.message

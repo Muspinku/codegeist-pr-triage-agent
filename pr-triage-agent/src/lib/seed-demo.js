@@ -10,6 +10,7 @@
 // step degrades gracefully (a missing priority or subtask type becomes a
 // warning, never a dead end).
 import api, { route } from '@forge/api';
+import { rethrowIfNeedsAuthentication } from './auth-error.js';
 
 export const DEMO_LABEL = 'pr-triage-demo';
 const PROJECT_NAME = 'PR Triage Demo';
@@ -85,6 +86,14 @@ async function jira(method, path, body) {
   } catch (err) {
     data = null;
   }
+  if (response.status === 401) {
+    // No valid user grant for the seed's scopes. Surface it as the
+    // consent signal so the resolver re-throws and Forge prompts
+    // "Allow access" instead of the seed dying on a generic message.
+    const err = new Error('Authentication Required');
+    err.name = 'NEEDS_AUTHENTICATION_ERR';
+    throw err;
+  }
   return { status: response.status, ok: response.ok, data };
 }
 
@@ -153,6 +162,7 @@ async function ensureProject(leadAccountId, warnings) {
       await createProject(key, leadAccountId);
       return key;
     } catch (err) {
+      rethrowIfNeedsAuthentication(err);
       // Key taken by a project this user cannot see, or no project-create
       // permission: try the next demo key before giving up.
       warnings.push(`Could not create demo project ${key} (${err.message}); trying the next key.`);
