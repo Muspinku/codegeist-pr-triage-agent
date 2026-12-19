@@ -74,7 +74,13 @@ function dueDate(days) {
 }
 
 async function jira(method, path, body) {
-  const response = await api.asUser().requestJira(path, {
+  // asApp, not asUser: user consent for write/manage scopes loops on
+  // some sites (Allow access -> Accept -> prompt again, proven live
+  // 19 Dec 2026, NEEDS_AUTHENTICATION_ERR in production logs after
+  // consent recorded). The admin already granted these scopes at
+  // install; the seed only creates the labelled, idempotent demo the
+  // user explicitly clicked for.
+  const response = await api.asApp().requestJira(path, {
     method,
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
@@ -283,14 +289,15 @@ async function ensureBlockedLink(blockedKey, blockerKey, warnings) {
   if (!already) await linkBlockedBy(blockedKey, blockerKey, warnings);
 }
 
-export async function seedDemo() {
+export async function seedDemo(callerAccountId) {
   const warnings = [];
   const existing = await findSeededIssues();
   const bySummary = new Map(existing.map((i) => [i.summary, i]));
   const seededRoles = DEMO_PLAN.filter((p) => bySummary.has(p.summary));
 
-  const me = await jira('GET', route`/rest/api/3/myself`);
-  const myAccountId = me.ok && me.data ? me.data.accountId : null;
+  // Caller identity comes from the resolver context, not an asUser
+  // call — that is the consent path that loops.
+  const myAccountId = callerAccountId || null;
 
   let projectKey = null;
   if (seededRoles.length > 0) {

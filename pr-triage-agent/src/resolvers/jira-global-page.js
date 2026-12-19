@@ -11,9 +11,9 @@ import { seedDemo } from '../lib/seed-demo.js';
 import { rethrowIfNeedsAuthentication } from '../lib/auth-error.js';
 
 export const handler = makeResolver({
-  seedDemo: async () => {
+  seedDemo: async (req) => {
     try {
-      return { seed: await seedDemo() };
+      return { seed: await seedDemo(req && req.context && req.context.accountId) };
     } catch (err) {
       // Never swallow the consent signal: re-throwing it is what makes
       // Forge show "Allow access" so the user can grant the seed's
